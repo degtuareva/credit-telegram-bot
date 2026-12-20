@@ -29,4 +29,6 @@ public interface CreditRequestJpaRepository
     );
 
     long deleteByIdAndTelegramUserId(Long id, Long telegramUserId);
+
+
 }

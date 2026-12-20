@@ -83,4 +83,13 @@ public class AuthService {
                 user.isManager()
         );
     }
+    @Transactional
+    public void saveFcmToken(Long userId, String token) {
+        User user=userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Пользователь не найден."
+                ));
+         user.setFcmToken(token);
+         userRepository.save(user);
+    }
 }

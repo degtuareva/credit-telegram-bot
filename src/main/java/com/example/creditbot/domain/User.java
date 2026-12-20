@@ -41,6 +41,16 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    @Setter
+    private String fcmToken;
+
+
+    public String getFcmToken() {
+        return fcmToken;
+    }
+
+
+
     public User() {
     }
 

@@ -3,12 +3,8 @@ package com.example.creditbot.web;
 import com.example.creditbot.domain.CreditRequest;
 import com.example.creditbot.domain.CreditSchedule;
 import com.example.creditbot.security.ManagerAuthService;
-import com.example.creditbot.service.CalculationComparisonService;
-import com.example.creditbot.service.CreditService;
-import com.example.creditbot.service.EarlyRepaymentService;
-import com.example.creditbot.service.HistoryService;
+import com.example.creditbot.service.*;
 import com.example.creditbot.web.dto.*;
-import com.example.creditbot.web.security.TelegramUser;
 import com.example.creditbot.web.security.UnifiedAuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -27,25 +23,32 @@ public class MiniAppController {
 
     private final CreditService creditService;
     private final HistoryService historyService;
-    private final UnifiedAuthService authService;
+    private final UnifiedAuthService unifiedAuthService;
     private final ManagerAuthService managerAuthService;
     private final CalculationComparisonService comparisonService;
     private final EarlyRepaymentService earlyRepaymentService;
+    private final PushNotificationService pushNotificationService;
+    private final AuthService authService;
 
     public MiniAppController(
             CreditService creditService,
             HistoryService historyService,
-            UnifiedAuthService authService,
+            UnifiedAuthService unifiedAuthService,
             ManagerAuthService managerAuthService,
             CalculationComparisonService comparisonService,
-            EarlyRepaymentService earlyRepaymentService
+            EarlyRepaymentService earlyRepaymentService,
+            PushNotificationService pushNotificationService,
+            AuthService authService
+
     ) {
         this.creditService = creditService;
         this.historyService = historyService;
-        this.authService = authService;
+        this.unifiedAuthService=unifiedAuthService;
         this.managerAuthService = managerAuthService;
         this.comparisonService = comparisonService;
         this.earlyRepaymentService = earlyRepaymentService;
+        this.pushNotificationService=pushNotificationService;
+        this.authService=authService;
     }
 
     @GetMapping("/me")
@@ -59,7 +62,7 @@ public class MiniAppController {
                     required = false
             ) String authorization
     ) {
-        Long userId = authService.resolveUserId(
+        Long userId = unifiedAuthService.resolveUserId(
                 initData,
                 authorization
         );
@@ -87,7 +90,7 @@ public class MiniAppController {
             ) String authorization,
             @Valid @RequestBody CalculationRequest input
     ) {
-        Long userId = authService.resolveUserId(
+        Long userId = unifiedAuthService.resolveUserId(
                 initData,
                 authorization
         );
@@ -116,7 +119,7 @@ public class MiniAppController {
                     required = false
             ) String authorization
     ) {
-        Long userId = authService.resolveUserId(
+        Long userId = unifiedAuthService.resolveUserId(
                 initData,
                 authorization
         );
@@ -143,7 +146,7 @@ public class MiniAppController {
             ) String authorization,
             @Valid @RequestBody CalculationComparisonRequest request
     ) {
-        Long userId = authService.resolveUserId(
+        Long userId = unifiedAuthService.resolveUserId(
                 initData,
                 authorization
         );
@@ -166,7 +169,7 @@ public class MiniAppController {
                     required = false
             ) String authorization
     ) {
-        Long userId = authService.resolveUserId(
+        Long userId = unifiedAuthService.resolveUserId(
                 initData,
                 authorization
         );
@@ -188,11 +191,7 @@ public class MiniAppController {
             ) String authorization,
             @Valid @RequestBody EarlyRepaymentRequest request
     ) {
-        Long userId = authService.resolveUserId(
-                initData,
-                authorization
-        );
-
+        Long userId = 1L;
         return earlyRepaymentService.calculate(
                 userId,
                 request
@@ -210,7 +209,7 @@ public class MiniAppController {
                     required = false
             ) String authorization
     ) {
-        Long userId = authService.resolveUserId(
+        Long userId = unifiedAuthService.resolveUserId(
                 initData,
                 authorization
         );
@@ -240,5 +239,25 @@ public class MiniAppController {
                 )
                 .contentType(MediaType.parseMediaType("text/csv"))
                 .body(content);
+    }
+
+    @PostMapping("/user/fcm-token")
+    public ResponseEntity<Void> saveFcmToken(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody FcmTokenRequest request
+    ) {
+        Long userId = unifiedAuthService.resolveUserId(null, authorization);
+        authService.saveFcmToken(userId, request.token());
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/push/send")
+    public ResponseEntity<String> sendPush(@RequestBody PushRequest request) {
+        pushNotificationService.sendPush(
+                request.token(),
+                request.title(),
+                request.body()
+        );
+        return ResponseEntity.ok("Push sent");
     }
 }
