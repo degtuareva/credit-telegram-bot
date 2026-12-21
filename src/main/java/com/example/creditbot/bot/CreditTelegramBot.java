@@ -17,7 +17,7 @@ import java.util.Locale;
 /**
  * Принимает обновления Telegram и передаёт их обработчикам.
  */
-@Component
+//@Component
 public class CreditTelegramBot
         implements SpringLongPollingBot,
         LongPollingSingleThreadUpdateConsumer {

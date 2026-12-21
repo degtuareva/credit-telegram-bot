@@ -3,7 +3,9 @@ package com.example.creditbot.service;
 import com.example.creditbot.bot.support.TelegramMessageSender;
 import com.example.creditbot.domain.PaymentReminder;
 import com.example.creditbot.domain.ReminderStatus;
+import com.example.creditbot.domain.User;
 import com.example.creditbot.repository.PaymentReminderRepository;
+import com.example.creditbot.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -25,13 +27,19 @@ public class ReminderScheduler {
 
     private final PaymentReminderRepository reminderRepository;
     private final TelegramMessageSender messageSender;
+    private final UserRepository userRepository;
+    private final PushNotificationService pushNotificationService;
 
     public ReminderScheduler(
             PaymentReminderRepository reminderRepository,
-            TelegramMessageSender messageSender
+            TelegramMessageSender messageSender,
+            UserRepository userRepository,
+            PushNotificationService pushNotificationService
     ) {
         this.reminderRepository = reminderRepository;
         this.messageSender = messageSender;
+        this.userRepository = userRepository;
+        this.pushNotificationService = pushNotificationService;
     }
 
     @Scheduled(fixedRate = 60000)
@@ -52,33 +60,56 @@ public class ReminderScheduler {
                     Не забудьте проверить график платежей
                     в кредитном помощнике.
                     """.formatted(
-                    reminder.getRemindAt()
-                            .format(DATE_TIME_FORMATTER)
+                    reminder.getRemindAt().format(DATE_TIME_FORMATTER)
             );
 
+            // 1. Telegram (отдельный try/catch, чтобы ошибка не блокировала push)
             try {
-                messageSender.send(
-                        reminder.getTelegramUserId(),
-                        text
-                );
-
-                reminder.setStatus(ReminderStatus.SENT);
-                reminderRepository.save(reminder);
-
-                log.info(
-                        "Отправлено напоминание {} пользователю {}",
-                        reminder.getId(),
-                        reminder.getTelegramUserId()
-                );
-
+                messageSender.send(reminder.getTelegramUserId(), text);
             } catch (RuntimeException exception) {
                 log.error(
-                        "Не удалось отправить напоминание {} пользователю {}",
+                        "Не удалось отправить Telegram-напоминание {} пользователю {}",
                         reminder.getId(),
                         reminder.getTelegramUserId(),
                         exception
                 );
             }
+
+            // 2. Push для Android (отдельный try/catch)
+            try {
+                User user = null;
+                if (reminder.getUserId() != null) {
+                    user = userRepository.findById(reminder.getUserId()).orElse(null);
+                }
+                if (user == null) {
+                    user = userRepository.findByTelegramUserId(reminder.getTelegramUserId()).orElse(null);
+                }
+
+                if (user != null && user.getFcmToken() != null && !user.getFcmToken().isEmpty()) {
+                    pushNotificationService.sendPush(
+                            user.getFcmToken(),
+                            "Напоминание о платеже",
+                            "Не забудьте проверить график платежей."
+                    );
+                }
+            } catch (RuntimeException exception) {
+                log.error(
+                        "Не удалось отправить push-напоминание {} пользователю {}",
+                        reminder.getId(),
+                        reminder.getTelegramUserId(),
+                        exception
+                );
+            }
+
+            // 3. Отмечаем как SENT (даже если Telegram упал)
+            reminder.setStatus(ReminderStatus.SENT);
+            reminderRepository.save(reminder);
+
+            log.info(
+                    "Обработано напоминание {} пользователю {}",
+                    reminder.getId(),
+                    reminder.getTelegramUserId()
+            );
         }
     }
 }

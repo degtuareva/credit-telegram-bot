@@ -2,6 +2,8 @@ package com.example.creditbot.web;
 
 import com.example.creditbot.domain.CreditRequest;
 import com.example.creditbot.domain.CreditSchedule;
+import com.example.creditbot.domain.PaymentReminder;
+import com.example.creditbot.repository.PaymentReminderRepository;
 import com.example.creditbot.security.ManagerAuthService;
 import com.example.creditbot.service.*;
 import com.example.creditbot.web.dto.*;
@@ -29,6 +31,7 @@ public class MiniAppController {
     private final EarlyRepaymentService earlyRepaymentService;
     private final PushNotificationService pushNotificationService;
     private final AuthService authService;
+    private final PaymentReminderRepository reminderRepository;
 
     public MiniAppController(
             CreditService creditService,
@@ -38,8 +41,8 @@ public class MiniAppController {
             CalculationComparisonService comparisonService,
             EarlyRepaymentService earlyRepaymentService,
             PushNotificationService pushNotificationService,
-            AuthService authService
-
+            AuthService authService,
+            PaymentReminderRepository reminderRepository
     ) {
         this.creditService = creditService;
         this.historyService = historyService;
@@ -49,6 +52,7 @@ public class MiniAppController {
         this.earlyRepaymentService = earlyRepaymentService;
         this.pushNotificationService=pushNotificationService;
         this.authService=authService;
+        this.reminderRepository = reminderRepository;
     }
 
     @GetMapping("/me")
@@ -259,5 +263,22 @@ public class MiniAppController {
                 request.body()
         );
         return ResponseEntity.ok("Push sent");
+    }
+    @PostMapping("/reminders")
+    public ResponseEntity<Void> createReminder(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody ReminderRequest request
+    ) {
+        Long userId = unifiedAuthService.resolveUserId(null, authorization);
+
+        PaymentReminder reminder = new PaymentReminder(
+                userId, // telegramUserId (для Android-пользователя можно использовать userId)
+                request.creditRequestId(),
+                request.remindAt()
+        );
+        reminder.setUserId(userId);
+        reminderRepository.save(reminder);
+
+        return ResponseEntity.ok().build();
     }
 }

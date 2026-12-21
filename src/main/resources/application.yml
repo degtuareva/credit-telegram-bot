@@ -29,6 +29,7 @@ spring:
 
 telegram:
   bot:
+    enable: false
     username: credit_olga_telegram_bot
     token: ${TELEGRAM_BOT_TOKEN}
   manager-password: ${TELEGRAM_MANAGER_PASSWORD:}
