@@ -1,0 +1,7 @@
+telegram:
+  bot:
+    enabled: false
+
+jwt:
+  secret: local-dev-secret-key-change-me-32-characters-minimum
+  expiration-ms: 86400000

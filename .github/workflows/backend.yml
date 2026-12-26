@@ -1,0 +1,57 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: credit_bot
+          POSTGRES_USER: credit_user
+          POSTGRES_PASSWORD: credit_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Cache Maven packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-m2
+
+      - name: Run tests
+        run: mvn clean test -Dspring.profiles.active=ci
+        env:
+          DB_USERNAME: credit_user
+          DB_PASSWORD: credit_password
+          JWT_SECRET: local-dev-secret-key-change-me-32-characters-minimum
+          TELEGRAM_BOT_TOKEN: dummy-token-for-ci
+          TELEGRAM_MANAGER_PASSWORD: manager123
+          TELEGRAM_MANAGER_IDS: "123456789"
+
+      - name: Build JAR
+        run: mvn clean package -DskipTests -Dspring.profiles.active=ci
